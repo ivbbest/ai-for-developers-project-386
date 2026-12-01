@@ -22,12 +22,30 @@ jobs:
         uses: anomalyco/opencode/github@803d9eb7ad5f4dfd832d7506a7cad83ded52253e # v1.4.9
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          # gh внутри шага не аутентифицирован без явного токена: без него
+          # агент не может открыть issue и в обход открывает PR с отчётом
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           model: opencode/big-pickle
-          share: false
           prompt: |
-            Review the codebase for any TODO comments and create a summary.
-            If you find issues worth addressing, open an issue to track them.
+            Review the codebase for TODO, FIXME and HACK comments.
+            Do not create or modify any file: no summary, no docs, no commit.
+            If you find something worth fixing, open an issue with `gh issue create`;
+            if an open issue on the same topic already exists, comment on it
+            instead of opening a duplicate. If nothing actionable is found, do
+            nothing at all.
+
+      - name: Working tree cleanliness gate
+        # Пост-обработка action коммитит рабочий каталог и может открыть PR с
+        # любым новым файлом. Задача только читает код: появившиеся изменения
+        # означают, что агент ушёл не туда, и прогон должен быть красным.
+        run: |
+          dirty="$(git status --porcelain)"
+          test -z "$dirty" || {
+            echo "::error::агент оставил изменения в рабочем каталоге — плановая проверка не должна писать в репозиторий"
+            echo "$dirty"
+            exit 1
+          }
 
       # Плановый сбой иначе виден только в списке Actions: семь недель подряд
       # падений из-за истёкшего ключа прошли незамеченными. Одна открытая
