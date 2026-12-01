@@ -22,9 +22,57 @@ jobs:
         uses: anomalyco/opencode/github@803d9eb7ad5f4dfd832d7506a7cad83ded52253e # v1.4.9
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          # gh внутри шага не аутентифицирован без явного токена: без него
+          # агент не может открыть issue и в обход открывает PR с отчётом
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           model: opencode/big-pickle
-          share: false
           prompt: |
-            Review the codebase for any TODO comments and create a summary.
-            If you find issues worth addressing, open an issue to track them.
+            Review the codebase for TODO, FIXME and HACK comments.
+            Do not create or modify any file: no summary, no docs, no commit.
+            If you find something worth fixing, open an issue with `gh issue create`;
+            if an open issue on the same topic already exists, comment on it
+            instead of opening a duplicate. If nothing actionable is found, do
+            nothing at all.
+
+      - name: Working tree cleanliness gate
+        # Пост-обработка action коммитит рабочий каталог и может открыть PR с
+        # любым новым файлом. Задача только читает код: появившиеся изменения
+        # означают, что агент ушёл не туда, и прогон должен быть красным.
+        run: |
+          dirty="$(git status --porcelain)"
+          test -z "$dirty" || {
+            echo "::error::агент оставил изменения в рабочем каталоге — плановая проверка не должна писать в репозиторий"
+            echo "$dirty"
+            exit 1
+          }
+
+      # Плановый сбой иначе виден только в списке Actions: семь недель подряд
+      # падений из-за истёкшего ключа прошли незамеченными. Одна открытая
+      # issue на все повторы, чтобы не засорять трекер.
+      - name: Report scheduled failure as issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="opencode-schedule: плановый прогон падает"
+          body=$(printf '%s\n' \
+            "Плановый прогон \`opencode-schedule\` завершился ошибкой." \
+            "" \
+            "- запуск: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            "- коммит: \`$GITHUB_SHA\`" \
+            "- время (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+            "" \
+            "Частая причина — истёкший секрет \`OPENCODE_API_KEY\`" \
+            "(\`api_key_expired\`). Обновление: новый ключ на" \
+            "https://opencode.ai/console/account#api-keys, затем" \
+            "\`gh secret set OPENCODE_API_KEY -R $GITHUB_REPOSITORY\`." \
+            "Повторный вход в OpenCode ключ не продлевает.")
+          existing=$(gh issue list --state open --search "$title in:title" \
+            --json number --jq '.[0].number // ""')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
