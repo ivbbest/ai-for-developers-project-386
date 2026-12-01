@@ -28,3 +28,33 @@ jobs:
           prompt: |
             Review the codebase for any TODO comments and create a summary.
             If you find issues worth addressing, open an issue to track them.
+
+      # Плановый сбой иначе виден только в списке Actions: семь недель подряд
+      # падений из-за истёкшего ключа прошли незамеченными. Одна открытая
+      # issue на все повторы, чтобы не засорять трекер.
+      - name: Report scheduled failure as issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="opencode-schedule: плановый прогон падает"
+          body=$(printf '%s\n' \
+            "Плановый прогон \`opencode-schedule\` завершился ошибкой." \
+            "" \
+            "- запуск: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            "- коммит: \`$GITHUB_SHA\`" \
+            "- время (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+            "" \
+            "Частая причина — истёкший секрет \`OPENCODE_API_KEY\`" \
+            "(\`api_key_expired\`). Обновление: новый ключ на" \
+            "https://opencode.ai/console/account#api-keys, затем" \
+            "\`gh secret set OPENCODE_API_KEY -R $GITHUB_REPOSITORY\`." \
+            "Повторный вход в OpenCode ключ не продлевает.")
+          existing=$(gh issue list --state open --search "$title in:title" \
+            --json number --jq '.[0].number // ""')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
