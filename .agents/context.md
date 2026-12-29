@@ -397,3 +397,15 @@
   мета-строку из context, починить склеенную строку MEMORY.md:72 (баг с main),
   добавить в правила оговорку «локально невозможно — явная пометка, gate на CI»;
   запись learnings про WSL оставлена (факт окружения, append-only).
+
+## 2026-12-29: плановый opencode сломан после выхода CLI 2.x (ветка ci/opencode-pin-v1)
+- Причина: внешний composite action ставит latest CLI, а opencode 2 удалил команду
+  `github run` (21 и 28 декабря: `Unexpected positional argument: "run"`). 15 декабря
+  прогон упал раньше — в шаге action `Get opencode version` (unauthenticated curl к
+  GitHub API).
+- Фикс: локальный composite action `.github/actions/opencode/action.yml` ставит
+  opencode 1.19.6 (последний 1.x с `github run`), проверяет `--version` и запускает
+  CLI напрямую; 4 workflow переведены на `./.github/actions/opencode`. Отчёт о сбое
+  schedule теперь даёт ссылку на лог и обе возможные причины, а не только api_key.
+- Проверка: YAML всех workflow и actionlint зелёные; установка 1.19.6 и `github run`
+  воспроизведены локально. Push/PR/merge — владелец; после мержа — ручной dispatch.
