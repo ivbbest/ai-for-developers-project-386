@@ -1,0 +1,59 @@
+name: opencode
+description: Run the opencode GitHub agent CLI pinned to the last 1.x release
+
+inputs:
+  model:
+    description: Model in provider/model format
+    required: true
+  agent:
+    description: Primary agent to use
+    required: false
+  share:
+    description: Share the opencode session
+    required: false
+    default: "false"
+  prompt:
+    description: Custom prompt
+    required: false
+  use_github_token:
+    description: Use GITHUB_TOKEN instead of exchanging an OIDC token
+    required: false
+    default: "false"
+  mentions:
+    description: Comma-separated trigger phrases
+    required: false
+  variant:
+    description: Model variant
+    required: false
+  oidc_base_url:
+    description: OIDC token exchange base URL
+    required: false
+
+runs:
+  using: composite
+  steps:
+    # The upstream action installs the latest opencode CLI on every run, and
+    # opencode 2 removed the `github run` command. Pin the last 1.x release
+    # that still ships it and call the CLI directly.
+    - name: Install opencode
+      shell: bash
+      run: |
+        curl -fsSL https://opencode.ai/install | bash -s -- --version 1.19.6 --no-modify-path
+        installed="$("$HOME/.opencode/bin/opencode" --version)"
+        test "$installed" = "1.19.6" || {
+          echo "::error::expected opencode 1.19.6, got $installed"
+          exit 1
+        }
+
+    - name: Run opencode
+      shell: bash
+      env:
+        MODEL: ${{ inputs.model }}
+        AGENT: ${{ inputs.agent }}
+        SHARE: ${{ inputs.share }}
+        PROMPT: ${{ inputs.prompt }}
+        USE_GITHUB_TOKEN: ${{ inputs.use_github_token }}
+        MENTIONS: ${{ inputs.mentions }}
+        VARIANT: ${{ inputs.variant }}
+        OIDC_BASE_URL: ${{ inputs.oidc_base_url }}
+      run: '"$HOME/.opencode/bin/opencode" github run'
