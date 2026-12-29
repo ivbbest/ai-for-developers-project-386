@@ -44,6 +44,7 @@
 - [x] Закоммитить/запушить `opencode.yml`; проверить `/opencode ping` в Issues — issue #1, `/oc summarize` ответил бот (run 33316614793)
 - [x] Security-аудит: контроль доступа — фильтр владельца `ivbbest` в `opencode.yml`; минимальные permissions (read) — коммит 28df6ea
 - [x] Расширить до 4 workflow-файлов по сценариям (2026-09-01, см. github-integration.md «Карта файлов»): triage/review/schedule. Изменения в рабочем дереве.
+- [~] 2026-12-29: плановый прогон падал после выхода opencode 2 (нет `github run`) — workflows переведены на локальный `.github/actions/opencode` с пином 1.19.6 (ветка `ci/opencode-pin-v1`; push/PR/merge — владелец).
 
 ## Разработка (задачи курса)
 

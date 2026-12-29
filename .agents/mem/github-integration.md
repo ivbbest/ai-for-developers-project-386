@@ -106,3 +106,11 @@ git push origin main
 - Публичный репо → обязательно `share: false`.
 - Первый прогон в runner дольше (установка окружения, сеть).
 - Джоба падает на модели/ключе → проверить секрет и строку `model`.
+
+## Обновление 2026-12-29: локальный action вместо внешнего
+
+Внешний `anomalyco/opencode/github` ставит latest CLI, а opencode 2 убрал команду
+`github run`. Workflows используют локальный `./.github/actions/opencode`: он ставит
+opencode 1.19.6, проверяет `--version` и запускает `opencode github run` напрямую.
+Секрет, модель, App/OIDC и permissions не изменились. Для обновления версии править
+`--version` в локальном action после проверки, что нужная команда есть в новом CLI.
